@@ -18,22 +18,33 @@ router.get('/', async (req, res) => {
 
     const [orders, countResult] = await Promise.all([dataQuery, countQuery]);
 
-    const enrichedOrders = [];
-    for (const order of orders) {
-      const restaurant = await db('restaurants').where('id', order.restaurant_id).first();
-      const rider = order.rider_id
-        ? await db('riders').where('id', order.rider_id).first()
-        : null;
-      const customer = await db('customers').where('id', order.customer_id).first();
+    const restaurantIds = [...new Set(orders.map((o) => o.restaurant_id).filter(Boolean))];
+    const customerIds = [...new Set(orders.map((o) => o.customer_id).filter(Boolean))];
+    const riderIds = [...new Set(orders.map((o) => o.rider_id).filter(Boolean))];
 
-      enrichedOrders.push({
+    const [restaurants, customers, riders] = await Promise.all([
+      restaurantIds.length ? db('restaurants').whereIn('id', restaurantIds) : [],
+      customerIds.length ? db('customers').whereIn('id', customerIds) : [],
+      riderIds.length ? db('riders').whereIn('id', riderIds) : [],
+    ]);
+
+    const restaurantById = new Map(restaurants.map((r) => [r.id, r]));
+    const customerById = new Map(customers.map((c) => [c.id, c]));
+    const riderById = new Map(riders.map((r) => [r.id, r]));
+
+    const enrichedOrders = orders.map((order) => {
+      const restaurant = restaurantById.get(order.restaurant_id);
+      const rider = order.rider_id ? riderById.get(order.rider_id) : null;
+      const customer = customerById.get(order.customer_id);
+
+      return {
         ...order,
         items: typeof order.items === 'string' ? JSON.parse(order.items) : order.items,
         restaurant: restaurant ? { id: restaurant.id, name: restaurant.name, cuisine: restaurant.cuisine } : null,
         rider: rider ? { id: rider.id, name: rider.name, vehicle_type: rider.vehicle_type } : null,
         customer: customer ? { id: customer.id, name: customer.name, email: customer.email } : null,
-      });
-    }
+      };
+    });
 
     res.json({
       data: enrichedOrders,

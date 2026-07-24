@@ -11,7 +11,7 @@ underway) · `Done` · `Deferred` (explicitly out of scope, with reason in Notes
 
 | ID | Priority | Description | Source | Status | Notes |
 |---|---|---|---|---|---|
-| BUG-01 | High | `pagination.total` in `GET /orders` ignores the `status` filter — count query has no `.where()` while the data query does | `orders.js:36`, RDS-001 §5.1 | Open | Strongest candidate for "the" reported bug — verifiable with a single request diff |
+| BUG-01 | High | `pagination.total` in `GET /orders` ignores the `status` filter — count query has no `.where()` while the data query does | `orders.js:36`, RDS-001 §5.1 | **Done** | Confirmed via Postman: `?status=pending` returned `total: 10000` instead of `1660` before the fix. Fixed by sharing a single filtered `baseQuery`, cloned for data vs count (`Promise.all`). Re-validated in Postman after fix. |
 | BUG-02 | Medium | N+1 query pattern in `GET /orders`: up to 3 extra queries per order inside a loop | `orders.js:19-34`, RDS-001 §5.2 | Open | Performance, not correctness — confirm if in scope before fixing |
 | BUG-03 | Medium | Race condition assigning a rider on order confirmation (read-then-write, no transaction) | `orders.js:151-157`, RDS-001 §5.3 | Open | Needs a transaction / row lock (`forUpdate()`) to fix correctly |
 | BUG-04 | Low | Client-supplied `item.price` trusted with no server-side menu to validate against | `orders.js:105`, RDS-001 §5.4 | Open | Blocked on product decision: is a `menu_items` table in scope? |
@@ -30,13 +30,12 @@ underway) · `Done` · `Deferred` (explicitly out of scope, with reason in Notes
 
 ## Next Action
 
-Waiting on confirmation of which item is the actual ticket target (see RDS-001 §6, Open
-Questions) before starting a fix. Default proposal if no other signal: start with **BUG-01**,
-since it's the only item that's both high-priority and fully verifiable without further
-assumptions.
+BUG-01 closed. Now corroborating **BUG-02** (N+1 query pattern in `GET /orders`) with a
+measurable test before proposing a fix — see scenarios below.
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-07-24 | Initial TODO created from RDS-001 findings. |
+| 2026-07-24 | BUG-01 confirmed and fixed. Moving to BUG-02. |
