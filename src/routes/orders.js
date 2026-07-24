@@ -8,13 +8,15 @@ router.get('/', async (req, res) => {
     const { status, page = 1, limit = 20 } = req.query;
     const offset = (page - 1) * limit;
 
-    let query = db('orders').orderBy('created_at', 'desc').limit(limit).offset(offset);
-
+    let baseQuery = db('orders');
     if (status) {
-      query = query.where('status', status);
+      baseQuery = baseQuery.where('status', status);
     }
 
-    const orders = await query;
+    const dataQuery = baseQuery.clone().orderBy('created_at', 'desc').limit(limit).offset(offset);
+    const countQuery = baseQuery.clone().count('* as count').first();
+
+    const [orders, countResult] = await Promise.all([dataQuery, countQuery]);
 
     const enrichedOrders = [];
     for (const order of orders) {
@@ -33,14 +35,12 @@ router.get('/', async (req, res) => {
       });
     }
 
-    const [{ count }] = await db('orders').count('* as count');
-
     res.json({
       data: enrichedOrders,
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
-        total: parseInt(count),
+        total: parseInt(countResult.count),
       },
     });
   } catch (error) {
